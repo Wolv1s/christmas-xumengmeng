@@ -75,6 +75,7 @@ export function createTree() {
 
     star = createStar();
     mainGroup.add(star);
+    createParticleFoliage();
 }
 
 /** 按权重把 total 个名额分配给各种装饰物。 */
@@ -166,4 +167,150 @@ export function createDust() {
         holder.scale.setScalar(0.5 + Math.random());
         particleSystem.push(new Particle(holder, 'DUST', true, { mesh: instanced, index: i }));
     }
+}
+
+/**
+ * 高级金色粒子树身
+ * 使用 THREE.Points + ShaderMaterial
+ */
+function createParticleFoliage() {
+    const count = 7000;
+    const h = CONFIG.particles.treeHeight;
+    const maxR = CONFIG.particles.treeRadius;
+
+    const positions = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const phases = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+        const t = Math.random();
+        const y = t * h - h / 2;
+
+        const radius = maxR * (1 - t) *
+            (0.35 + Math.random() * 0.65);
+
+        const angle =
+            t * Math.PI * 30 +
+            Math.random() * Math.PI * 2;
+
+        const spread = 0.75 + Math.random() * 0.5;
+
+        positions[i * 3] =
+            Math.cos(angle) * radius * spread;
+
+        positions[i * 3 + 1] =
+            y + (Math.random() - 0.5) * 0.25;
+
+        positions[i * 3 + 2] =
+            Math.sin(angle) * radius * spread;
+
+        sizes[i] = 2.0 + Math.random() * 5.0;
+        phases[i] = Math.random() * Math.PI * 2;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+
+    geometry.setAttribute(
+        'position',
+        new THREE.BufferAttribute(positions, 3)
+    );
+
+    geometry.setAttribute(
+        'aSize',
+        new THREE.BufferAttribute(sizes, 1)
+    );
+
+    geometry.setAttribute(
+        'aPhase',
+        new THREE.BufferAttribute(phases, 1)
+    );
+
+    const material = new THREE.ShaderMaterial({
+        uniforms: {
+            uTime: { value: 0 }
+        },
+
+        vertexShader: `
+            uniform float uTime;
+
+            attribute float aSize;
+            attribute float aPhase;
+
+            varying float vAlpha;
+
+            void main() {
+                vec3 p = position;
+
+                float wave = uTime * 0.8 + aPhase;
+
+                p.x += sin(wave + p.y * 1.5) * 0.045;
+                p.z += cos(wave + p.y * 1.5) * 0.045;
+
+                p.y += sin(wave * 1.4) * 0.025;
+
+                vec4 mvPosition =
+                    modelViewMatrix * vec4(p, 1.0);
+
+                gl_Position = projectionMatrix * mvPosition;
+
+                gl_PointSize = clamp(
+                    aSize * (180.0 / max(1.0, -mvPosition.z)),
+                    1.0,
+                    12.0
+                );
+
+                vAlpha =
+                    0.45 +
+                    0.55 * (0.5 + 0.5 * sin(wave * 2.0));
+            }
+        `,
+
+        fragmentShader: `
+            varying float vAlpha;
+
+            void main() {
+                vec2 uv = gl_PointCoord - vec2(0.5);
+
+                float d = length(uv);
+
+                if (d > 0.5) discard;
+
+                float glow = exp(-d * 12.0);
+                float core = exp(-d * 45.0);
+
+                vec3 gold = vec3(1.0, 0.68, 0.22);
+                vec3 whiteGold = vec3(1.0, 0.92, 0.65);
+
+                vec3 color = mix(
+                    gold,
+                    whiteGold,
+                    core
+                );
+
+                float alpha =
+                    (glow * 0.7 + core) * vAlpha;
+
+                gl_FragColor = vec4(color, alpha);
+            }
+        `,
+
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+    });
+
+    const particles = new THREE.Points(
+        geometry,
+        material
+    );
+
+    particles.frustumCulled = false;
+    particles.renderOrder = 2;
+
+    particles.onBeforeRender = function() {
+        material.uniforms.uTime.value =
+            clock.elapsedTime;
+    };
+
+    mainGroup.add(particles);
 }
