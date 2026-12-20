@@ -75,6 +75,7 @@ export function createTree() {
 
     star = createStar();
     mainGroup.add(star);
+    
     createParticleFoliage();
 }
 
