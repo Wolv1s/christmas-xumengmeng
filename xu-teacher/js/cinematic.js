@@ -311,14 +311,15 @@ function card(img,x,y,w,h,alpha,i){
 function drawPhotos(t,pass){
  const reveal=step(9,12,t),n=Math.min(24,state.photos.length);
  if(!reveal||!n||state.scatter>.98)return;
- // Project a rising spiral around the tree onto the canvas.
- const turn=t*.22+state.rotation;
+ // Attach each photo to the same rotating coordinate system as the tree.
+ const turn=Math.sin(t*.16)*.15+state.rotation;
  const list=state.photos.slice(0,n).map((img,i)=>{
-  const u=n===1?.5:i/(n-1),a=turn+i*tau/3+.35;
-  const y=158+u*270,r=42+u*119,z=Math.sin(a)*r;
-  const perspective=620/(620-z),x=500+Math.cos(a)*r*perspective;
-  const py=280+(y-280)*perspective+z*.19;
-  const width=(47+u*19)*perspective*(.78+.22*Math.abs(Math.sin(a)));
+  const u=n===1?.5:i/(n-1),level=.14+(1-u)*.66;
+  const a=Math.PI/2+i*2.399963+turn;
+  const r=(1-level)*150+12,z=Math.sin(a)*r;
+  const perspective=620/(620-z),x=500+Math.cos(a)*r;
+  const py=477-level*380+z*.14;
+  const width=(45+u*18)*perspective*(.78+.22*Math.abs(Math.sin(a)));
   const height=width*Math.min(1.22,Math.max(.67,img.height/img.width));
   return {img,i,x,y:py,z,w:width,h:height};
  }).sort((a,b)=>a.z-b.z);
