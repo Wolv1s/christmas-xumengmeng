@@ -117,7 +117,7 @@ export function addPhotoToScene(texture) {
 
     const group = new THREE.Group();
     group.add(frame, photo);
-    group.scale.setScalar(1.6);
+    group.scale.setScalar(3.2);
 
     photoMeshGroup.add(group);
     particleSystem.push(new Particle(group, 'PHOTO'));
