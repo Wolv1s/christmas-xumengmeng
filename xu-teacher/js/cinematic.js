@@ -189,7 +189,7 @@ function paintSky(){
  for(let i=0;i<32;i++){let x=r()*W,y=r()*H,rad=1+r()*2;let q=g.createRadialGradient(x,y,0,x,y,rad*4);q.addColorStop(0,'#e9eeffcc');q.addColorStop(1,'#a3c5ff00');g.fillStyle=q;g.fillRect(x-rad*4,y-rad*4,rad*8,rad*8)}
 }
 function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=W*dpr;canvas.height=H*dpr;paintSky();
- const mobile=W/H<1.05;scale=mobile?Math.min(W/520,H/760):Math.min(W/1000,H/560);
+ const mobile=W/H<1.05;scale=mobile?Math.min(W/380,H/670):Math.min(W/1000,H/560);
  ox=(W-1000*scale)/2;oy=mobile?H*.04:(H-560*scale)/2;
 }
 addEventListener('resize',resize);resize();
@@ -299,9 +299,7 @@ let hitBoxes=[];
 window.photoHit=(x,y)=>{for(let i=hitBoxes.length-1;i>=0;i--){const b=hitBoxes[i];if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)return b.i}return -1};
 function card(img,x,y,w,h,alpha,i){
  ctx.save();ctx.globalAlpha=alpha;
- ctx.shadowColor='rgba(107,175,255,.65)';ctx.shadowBlur=7;
- ctx.fillStyle='#a9d5ff';ctx.beginPath();ctx.roundRect(x-1,y-1,w+2,h+2,3);ctx.fill();
- ctx.shadowBlur=0;ctx.beginPath();ctx.roundRect(x,y,w,h,2);ctx.clip();
+ ctx.beginPath();ctx.roundRect(x,y,w,h,3);ctx.clip();
  const ar=img.width/img.height,box=w/h;let sw=img.width,sh=img.height,sx=0,sy=0;
  if(ar>box){sw=sh*box;sx=(img.width-sw)/2}else{sh=sw/box;sy=(img.height-sh)/2}
  ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
@@ -330,7 +328,7 @@ function drawPhotos(t,pass){
   const height=width*Math.min(1.22,Math.max(.67,img.height/img.width));
   // A tangent to the cone turns the photo edge-on at the sides.
   const facing=Math.sin(a)>=0?1:-1;
-  const dx=Math.sin(a)*facing*perspective,dy=-Math.cos(a)*facing*.14*perspective;
+  const dx=(.52+.48*Math.abs(Math.sin(a)))*perspective,dy=-Math.cos(a)*facing*.10*perspective;
   return {img,i,x,y:py,z,w:width,h:height,dx,dy,sy:perspective};
  }).sort((a,b)=>a.z-b.z);
  for(const p of list){
@@ -343,7 +341,10 @@ function drawPhotos(t,pass){
 }
 function drawPhotoFocus(){
  if(state.mode!=='focus'||!state.photos[state.focus])return;
- ctx.save();ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(320,65,360,425);
+ ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+ const shade=ctx.createRadialGradient(W/2,H*.46,0,W/2,H*.46,Math.max(W,H)*.75);
+ shade.addColorStop(0,'rgba(4,12,28,.15)');shade.addColorStop(1,'rgba(4,12,28,.4)');
+ ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);ctx.restore();ctx.save();
  const img=state.photos[state.focus];let w=210,h=w*img.height/img.width;if(h>230){h=230;w=h*img.width/img.height}
  card(img,500-w/2,280-h/2,w,h,1,state.focus);ctx.restore();
 }
