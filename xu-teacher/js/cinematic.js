@@ -305,27 +305,40 @@ function card(img,x,y,w,h,alpha,i){
  const ar=img.width/img.height,box=w/h;let sw=img.width,sh=img.height,sx=0,sy=0;
  if(ar>box){sw=sh*box;sx=(img.width-sw)/2}else{sh=sw/box;sy=(img.height-sh)/2}
  ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
- const m=ctx.getTransform(),p1=new DOMPoint(x,y).matrixTransform(m),p2=new DOMPoint(x+w,y+h).matrixTransform(m);
- hitBoxes.push({i,x:p1.x/dpr,y:p1.y/dpr,w:(p2.x-p1.x)/dpr,h:(p2.y-p1.y)/dpr});ctx.restore();
+ const m=ctx.getTransform(),corners=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b])=>new DOMPoint(a,b).matrixTransform(m));
+ const xs=corners.map(p=>p.x/dpr),ys=corners.map(p=>p.y/dpr),left=Math.min(...xs),top=Math.min(...ys);
+ hitBoxes.push({i,x:left,y:top,w:Math.max(...xs)-left,h:Math.max(...ys)-top});ctx.restore();
+}
+// Fixed positions on the cone, scattered in height and around its circumference.
+const photoAnchors=[[.74,2.15],[.31,.48],[.57,1.10],[.17,2.62],[.43,4.45],[.66,5.63]];
+function photoAnchor(i){
+ if(i<photoAnchors.length)return photoAnchors[i];
+ const rnd=hash(i*13.71+4.2);
+ return [.14+.65*rnd,i*2.399963+hash(i*8.3)*.45];
 }
 function drawPhotos(t,pass){
  const reveal=step(9,12,t),n=Math.min(24,state.photos.length);
  if(!reveal||!n||state.scatter>.98)return;
- // Attach each photo to the same rotating coordinate system as the tree.
+ // Use the same rotation as the tree particles, including full drag rotations.
  const turn=Math.sin(t*.16)*.15+state.rotation;
  const list=state.photos.slice(0,n).map((img,i)=>{
-  const u=n===1?.5:i/(n-1),level=.14+(1-u)*.66;
-  const a=Math.PI/2+i*2.399963+turn;
-  const r=(1-level)*150+12,z=Math.sin(a)*r;
+  const [level,angle]=photoAnchor(i),a=angle+turn;
+  const r=(1-level)*150+9,z=Math.sin(a)*r;
   const perspective=620/(620-z),x=500+Math.cos(a)*r;
   const py=477-level*380+z*.14;
-  const width=(45+u*18)*perspective*(.78+.22*Math.abs(Math.sin(a)));
+  const width=49+(1-level)*14;
   const height=width*Math.min(1.22,Math.max(.67,img.height/img.width));
-  return {img,i,x,y:py,z,w:width,h:height};
+  // A tangent to the cone turns the photo edge-on at the sides.
+  const facing=Math.sin(a)>=0?1:-1;
+  const dx=Math.sin(a)*facing*perspective,dy=-Math.cos(a)*facing*.14*perspective;
+  return {img,i,x,y:py,z,w:width,h:height,dx,dy,sy:perspective};
  }).sort((a,b)=>a.z-b.z);
  for(const p of list){
   if((p.z<0?'back':'front')!==pass)continue;
-  card(p.img,p.x-p.w/2,p.y-p.h/2,p.w,p.h,reveal*(1-state.scatter)*(p.z<0?.72:1),p.i);
+  if(Math.abs(p.dx)<.035)continue;
+  ctx.save();ctx.translate(p.x,p.y);ctx.transform(p.dx,p.dy,0,p.sy,0,0);
+  card(p.img,-p.w/2,-p.h/2,p.w,p.h,reveal*(1-state.scatter)*(p.z<0?.78:1),p.i);
+  ctx.restore();
  }
 }
 function drawPhotoFocus(){
