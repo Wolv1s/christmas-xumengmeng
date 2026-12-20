@@ -296,52 +296,45 @@ function greeting(t,mobile){let a=step(15.5,17.6,t);if(!a)return;ctx.save();ctx.
  ctx.restore()}
 
 let hitBoxes=[];
-window.photoHit=(x,y)=>{for(let i=hitBoxes.length-1;i>=0;i--){let b=hitBoxes[i];if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)return b.i}return -1};
-function iPlaceholder(i,n){return (i+.5)*tau/n}
-function drawPhotos(t){
- hitBoxes=[];
- const reveal=step(9,12,t),n=Math.min(24,state.photos.length);if(!reveal||!n||(state.mode==='scatter'&&state.scatter>.9))return;
- const turn=Math.sin(t*.16)*.15+state.rotation;
- function card(img,x,y,w,h,alpha,i){
-  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='#6586bb';ctx.fillRect(x-2,y-2,w+4,h+8);
-  ctx.fillStyle='#d3eaff';ctx.fillRect(x-1,y-1,w+2,h+6);
-  const a=img.width/img.height,box=w/h;let sw=img.width,sh=img.height,sx=0,sy=0;
-  if(a>box){sw=sh*box;sx=(img.width-sw)/2}else{sh=sw/box;sy=(img.height-sh)/2}
-  ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
-  const m=ctx.getTransform(),p1=new DOMPoint(x,y).matrixTransform(m),p2=new DOMPoint(x+w,y+h).matrixTransform(m);
-  hitBoxes.push({i,x:p1.x/dpr,y:p1.y/dpr,w:(p2.x-p1.x)/dpr,h:(p2.y-p1.y)/dpr});ctx.restore();
- }
- const tiers=Math.ceil(Math.sqrt(n/1.5)),weight=tiers*(tiers+1)/2;
+window.photoHit=(x,y)=>{for(let i=hitBoxes.length-1;i>=0;i--){const b=hitBoxes[i];if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)return b.i}return -1};
+function card(img,x,y,w,h,alpha,i){
+ ctx.save();ctx.globalAlpha=alpha;
+ ctx.shadowColor='rgba(107,175,255,.65)';ctx.shadowBlur=7;
+ ctx.fillStyle='#a9d5ff';ctx.beginPath();ctx.roundRect(x-1,y-1,w+2,h+2,3);ctx.fill();
+ ctx.shadowBlur=0;ctx.beginPath();ctx.roundRect(x,y,w,h,2);ctx.clip();
+ const ar=img.width/img.height,box=w/h;let sw=img.width,sh=img.height,sx=0,sy=0;
+ if(ar>box){sw=sh*box;sx=(img.width-sw)/2}else{sh=sw/box;sy=(img.height-sh)/2}
+ ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+ const m=ctx.getTransform(),p1=new DOMPoint(x,y).matrixTransform(m),p2=new DOMPoint(x+w,y+h).matrixTransform(m);
+ hitBoxes.push({i,x:p1.x/dpr,y:p1.y/dpr,w:(p2.x-p1.x)/dpr,h:(p2.y-p1.y)/dpr});ctx.restore();
+}
+function drawPhotos(t,pass){
+ const reveal=step(9,12,t),n=Math.min(24,state.photos.length);
+ if(!reveal||!n||state.scatter>.98)return;
+ // Project a rising spiral around the tree onto the canvas.
+ const turn=t*.22+state.rotation;
  const list=state.photos.slice(0,n).map((img,i)=>{
-  let y,a;
-  if(n<=5){y=(i+.5)/n;a=Math.PI/2+(i%2?-.55:.55)+Math.sin(turn)*.12}
-  else{
-   let row=0,begin=0,end=0;
-   for(;row<tiers;row++){end=Math.round(n*(row+1)*(2*tiers-row)/(2*weight));if(i<end)break;begin=end}
-   y=.12+.69*row/Math.max(1,tiers-1);
-   const u=((i-begin+.5)/Math.max(1,end-begin)*2-1)*.88;
-   a=Math.acos(u)+Math.sin(turn)*.13;
-  }
-  const r=(1-y)*150+12,z=Math.sin(a)*r;
-  return {img,i,x:500+Math.cos(a)*r,y:477-y*380+z*.14,z};
+  const u=n===1?.5:i/(n-1),a=turn+i*tau/3+.35;
+  const y=158+u*270,r=42+u*119,z=Math.sin(a)*r;
+  const perspective=620/(620-z),x=500+Math.cos(a)*r*perspective;
+  const py=280+(y-280)*perspective+z*.19;
+  const width=(47+u*19)*perspective*(.78+.22*Math.abs(Math.sin(a)));
+  const height=width*Math.min(1.22,Math.max(.67,img.height/img.width));
+  return {img,i,x,y:py,z,w:width,h:height};
  }).sort((a,b)=>a.z-b.z);
- for(let p of list){if(p.z<0&&state.scatter<.5&&state.mode!=='focus')continue;
-  let x=p.x,y=p.y,sp=state.scatter,a=p.i*2.3999+t*.1;
-  const [hx,hy]=heartPoint(n===1?Math.PI:(iPlaceholder(p.i,n)),.82);
-  const spots=[[-83,-35],[83,-35],[-53,30],[53,30],[0,95]];
-  const spot=n===5?spots[p.i]:null;
-  x+=((spot?500+spot[0]:500+hx*9.4)-x)*sp;y+=((spot?270+spot[1]:270-hy*9.4)-y)*sp;
-  let w=Math.min(48,105/Math.sqrt(n))+7,h=Math.min(w*1.3,Math.max(w*.65,w*p.img.height/p.img.width));
-  card(p.img,x-w/2,y-h/2,w,h,reveal*(1-state.scatter)*(p.z<0?.7:1),p.i);
- }
- if(state.mode==='focus'&&state.photos[state.focus]){
-  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(320,65,360,425);
-  let img=state.photos[state.focus],w=210,h=w*img.height/img.width;if(h>230){h=230;w=h*img.width/img.height}
-  card(img,500-w/2,280-h/2,w,h,1,state.focus);
+ for(const p of list){
+  if((p.z<0?'back':'front')!==pass)continue;
+  card(p.img,p.x-p.w/2,p.y-p.h/2,p.w,p.h,reveal*(1-state.scatter)*(p.z<0?.72:1),p.i);
  }
 }
+function drawPhotoFocus(){
+ if(state.mode!=='focus'||!state.photos[state.focus])return;
+ ctx.save();ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(320,65,360,425);
+ const img=state.photos[state.focus];let w=210,h=w*img.height/img.width;if(h>230){h=230;w=h*img.width/img.height}
+ card(img,500-w/2,280-h/2,w,h,1,state.focus);ctx.restore();
+}
 
-function frame(now){let dt=last?Math.min(.05,(now-last)/1000):0;last=now;if(!paused)elapsed+=dt;const t=elapsed;state.scatter+=((state.mode==='tree'?0:1)-state.scatter)*(1-Math.exp(-2.5*dt));
+function frame(now){let dt=last?Math.min(.05,(now-last)/1000):0;last=now;if(!paused)elapsed+=dt;const t=elapsed;state.scatter+=((state.mode==='scatter'?1:0)-state.scatter)*(1-Math.exp(-2.5*dt));
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.drawImage(sky,0,0,W,H);drawWall(t);
  ctx.save();ctx.globalAlpha=.8+.16*Math.sin(t*.36);ctx.drawImage(aurora,-W*.08+Math.sin(t*.19)*W*.025,-H*.1,W*1.16,H*.87);ctx.restore();
  drawSnow(t);drawFireworks(t);
@@ -349,7 +342,7 @@ function frame(now){let dt=last?Math.min(.05,(now-last)/1000):0;last=now;if(!pau
  for(let [x,y,s,p] of stars){ctx.globalAlpha=.2+.2*(1+Math.sin(t*.6+p));ctx.fillStyle='#a6caff';ctx.fillRect(x,y,s,s)}ctx.globalAlpha=1;
  snowGround(t);
  const base=step(.4,2.5,t);if(base){halo(500,490,60,base*.65);ctx.save();ctx.translate(500,492);ctx.scale(1,.16);halo(0,0,94,base*.75);ctx.restore()}
- ctx.save();ctx.translate(500,280);ctx.scale(state.zoom,state.zoom);ctx.translate(-500,-280);drawTree(t);drawPhotos(t);gift(500,505,1-step(11,15,t)*.45);ctx.restore();
+ ctx.save();ctx.translate(500,280);ctx.scale(state.zoom,state.zoom);ctx.translate(-500,-280);hitBoxes=[];drawPhotos(t,'back');drawTree(t);drawPhotos(t,'front');drawPhotoFocus();gift(500,505,1-step(11,15,t)*.45);ctx.restore();
  if(!mobile)typeCode(t);drawWish(t,mobile);greeting(t,mobile);
  ctx.restore();requestAnimationFrame(frame)
 }
