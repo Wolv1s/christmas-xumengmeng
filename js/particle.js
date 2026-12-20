@@ -132,16 +132,29 @@ export class Particle {
         }
     }
 
-    targetScale(mode, isFocused) {
-        if (this.isDust) {
-            // 金尘只在散开时出现，聚成树时缩到 0 藏起来
-            if (mode === 'TREE') return 0;
-            return this.baseScale * (0.8 + 0.4 * Math.sin(clock.elapsedTime * 4 + this.mesh.id));
-        }
-        if (mode === 'SCATTER' && this.type === 'PHOTO') return this.baseScale * 2.5;
-        if (mode === 'FOCUS') return isFocused ? 4.5 : this.baseScale * 0.8;
-        return this.baseScale;
+targetScale(mode, isFocused) {
+    if (this.isDust) {
+        if (mode === 'TREE') return 0;
+
+        return this.baseScale *
+            (0.8 + 0.4 * Math.sin(clock.elapsedTime * 4 + this.mesh.id));
     }
+
+    // 照片散开时放大
+    if (mode === 'SCATTER' && this.type === 'PHOTO') {
+        return this.baseScale * 3.5;
+    }
+
+    // 聚焦时，选中的照片大幅放大
+    if (mode === 'FOCUS') {
+        if (isFocused) return 8.0;
+
+        return this.type === 'PHOTO'
+            ? this.baseScale * 0.35
+            : this.baseScale * 0.8;
+    }
+
+    return this.baseScale;
 }
 
 /** 每帧更新全部粒子，最后统一提交实例矩阵。 */
