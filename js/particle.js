@@ -157,6 +157,8 @@ targetScale(mode, isFocused) {
     return this.baseScale;
 }
 
+}
+
 /** 每帧更新全部粒子，最后统一提交实例矩阵。 */
 export function updateParticles(dt, mode, focusTarget) {
     for (const p of particleSystem) p.update(dt, mode, focusTarget);

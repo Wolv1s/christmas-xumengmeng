@@ -7,7 +7,7 @@ import { createTree, createDust, updateStar } from './tree.js';
 import { createSnow, updateSnow } from './snow.js';
 import { initPhotos, loadInitialPhotos } from './photos.js';
 import { updateParticles } from './particle.js';
-import { initGestures } from './gestures.js';
+
 import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { particleSystem } from './particle.js';
@@ -39,10 +39,15 @@ function boot() {
     if (isDemoMode()) return;
 
     setStatus('正在加载手势模型…');
-    initGestures().then((ok) => {
-        if (ok) return;
-        console.info('[tree] 手势不可用，可用鼠标拖拽旋转、滚轮缩放，T / S 切换形态');
-    });
+    import('./gestures.js')
+        .then(({ initGestures }) => initGestures())
+        .then((ok) => {
+            if (!ok) console.info('[tree] 可用鼠标和键盘操作');
+        })
+        .catch((err) => {
+            console.warn('[tree] 手势模块加载失败', err);
+            setStatus('手势不可用 · 鼠标仍可操作');
+        });
 }
 
 /** 随机挑一张照片作为 FOCUS 目标。 */
